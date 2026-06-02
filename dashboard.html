@@ -1,0 +1,1247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ServerGuard SME — Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Syne:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<!-- NOTIFICATION OVERLAY -->
+<div class="notif-overlay" id="notif-overlay">
+  <div class="notif-backdrop" onclick="closeNotif()"></div>
+  <div class="notif-panel">
+    <div class="notif-header">
+      <div>
+        <div class="notif-title">Notifications</div>
+        <div class="notif-count" id="notif-count">0 unread</div>
+      </div>
+      <button class="notif-close" onclick="closeNotif()">✕</button>
+    </div>
+    <div class="notif-list" id="notif-list"></div>
+    <div class="notif-footer"><button onclick="markAllRead()">Mark all as read</button></div>
+  </div>
+</div>
+
+<div class="app-shell">
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <div class="logo-mark">Server<span>Guard</span></div>
+      <div class="logo-sub">SME Monitoring Platform</div>
+    </div>
+    <div class="sidebar-user">
+      <div class="avatar" id="sb-avatar"></div>
+      <div class="sidebar-user-info">
+        <div class="uname" id="sb-name"></div>
+        <div class="urole" id="sb-role"></div>
+      </div>
+    </div>
+    <nav class="sidebar-nav">
+      <div class="nav-section-label">Monitor</div>
+      <div class="nav-item active" onclick="showPage('dashboard',this)">
+        <span class="nav-icon">⬡</span> Dashboard
+      </div>
+      <div class="nav-item" onclick="showPage('servers',this)">
+        <span class="nav-icon">⬜</span> Servers
+      </div>
+      <div class="nav-item" onclick="showPage('alerts',this)">
+        <span class="nav-icon">⚠</span> Alerts
+        <span class="nav-badge" id="nav-alert-badge"></span>
+      </div>
+      <div class="nav-item" onclick="showPage('predictions',this)">
+        <span class="nav-icon">◈</span> Predictions
+      </div>
+      <div class="nav-section-label" style="margin-top:8px">Analysis</div>
+      <div class="nav-item" onclick="showPage('reports',this)">
+        <span class="nav-icon">▣</span> Reports
+      </div>
+      <div class="nav-item" onclick="showPage('logs',this)">
+        <span class="nav-icon">≡</span> System Logs
+      </div>
+      <div class="nav-section-label" style="margin-top:8px">Config</div>
+      <div class="nav-item" onclick="showPage('rules',this)">
+        <span class="nav-icon">⊞</span> Rules Engine
+      </div>
+      <div class="nav-item" id="nav-settings" onclick="showPage('settings',this)">
+        <span class="nav-icon">◎</span> Settings
+      </div>
+      <div class="nav-section-label" style="margin-top:8px" id="admin-section-label" hidden>Admin</div>
+      <div class="nav-item" id="nav-admin" onclick="showPage('admin',this)" hidden>
+        <span class="nav-icon">⛭</span> Admin
+      </div>
+    </nav>
+    <div class="sidebar-footer">
+      <div class="nav-item" onclick="doLogout()" style="color:var(--red)">
+        <span class="nav-icon">⏏</span> Sign Out
+      </div>
+    </div>
+  </aside>
+
+  <!-- MAIN CONTENT -->
+  <div class="main">
+    <header class="topbar">
+      <div>
+        <div class="topbar-title" id="tb-title">Dashboard</div>
+        <div class="topbar-sub" id="tb-sub"></div>
+      </div>
+      <div class="topbar-actions">
+        <div class="status-pill">
+          <span class="pulse" id="pulse-dot"></span>
+          <span id="topbar-clock"></span>
+        </div>
+        <div class="icon-btn" onclick="refreshData()" title="Refresh data">↻</div>
+        <div class="icon-btn" onclick="openNotif()" title="Notifications" id="notif-btn">
+          🔔
+          <span class="notif-dot" id="notif-red-dot" style="display:none"></span>
+        </div>
+        <div class="icon-btn" onclick="showPage('settings', document.getElementById('nav-settings'))" title="Settings">⚙</div>
+      </div>
+    </header>
+
+    <div class="page-content">
+
+      <!-- ===== DASHBOARD PAGE ===== -->
+      <div class="page active" id="page-dashboard">
+        <div class="metric-grid">
+          <div class="mcard">
+            <div class="mcard-label">Servers online</div>
+            <div class="mcard-value" id="m-servers" style="color:var(--green)">–</div>
+            <div class="mcard-sub ok" id="m-servers-sub">All responsive</div>
+          </div>
+          <div class="mcard">
+            <div class="mcard-label">Active alerts</div>
+            <div class="mcard-value" id="m-alerts">–</div>
+            <div class="mcard-sub" id="m-alerts-sub">Loading...</div>
+          </div>
+          <div class="mcard">
+            <div class="mcard-label">Predictions (24h)</div>
+            <div class="mcard-value" id="m-preds" style="color:var(--blue)">–</div>
+            <div class="mcard-sub ok">Rule engine active</div>
+          </div>
+          <div class="mcard">
+            <div class="mcard-label">System uptime</div>
+            <div class="mcard-value" id="m-uptime" style="color:var(--green)">–</div>
+            <div class="mcard-sub ok" id="m-uptime-sub">30-day average</div>
+          </div>
+        </div>
+        <div class="two-col">
+          <div>
+            <div class="section-title">Server health overview</div>
+            <div class="server-grid" id="dash-server-grid"></div>
+          </div>
+          <div>
+            <div class="section-title">Latest predictions</div>
+            <div class="panel" id="dash-preds" style="padding:8px 16px;min-height:200px"></div>
+            <div style="margin-top:16px">
+              <div class="section-title">Recent alerts</div>
+              <div id="dash-recent-alerts"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===== SERVERS PAGE ===== -->
+      <div class="page" id="page-servers">
+        <div class="server-grid" id="all-server-grid" style="grid-template-columns:repeat(2,1fr)"></div>
+      </div>
+
+      <!-- ===== ALERTS PAGE ===== -->
+      <div class="page" id="page-alerts">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:18px">
+          <div>
+            <div class="section-title" style="margin:0">Active alerts</div>
+            <div style="font-size:12px;color:var(--text3);font-family:var(--mono);margin-top:2px" id="alerts-subtitle"></div>
+          </div>
+          <div style="display:flex;gap:8px">
+            <button class="btn btn-sm" onclick="acknowledgeAll()">Acknowledge all</button>
+            <button class="btn btn-sm btn-primary" onclick="refreshData()">↻ Refresh</button>
+          </div>
+        </div>
+        <div id="alerts-panel"></div>
+      </div>
+
+      <!-- ===== PREDICTIONS PAGE ===== -->
+      <div class="page" id="page-predictions">
+        <div class="metric-grid" style="grid-template-columns:repeat(3,1fr)">
+          <div class="mcard">
+            <div class="mcard-label">Total predictions</div>
+            <div class="mcard-value" id="pred-total" style="color:var(--blue)">–</div>
+            <div class="mcard-sub ok">Current cycle</div>
+          </div>
+          <div class="mcard">
+            <div class="mcard-label">Accuracy rate</div>
+            <div class="mcard-value" style="color:var(--green)">87%</div>
+            <div class="mcard-sub ok">Validated by testing</div>
+          </div>
+          <div class="mcard">
+            <div class="mcard-label">Avg lead time</div>
+            <div class="mcard-value" style="color:var(--yellow)">31h</div>
+            <div class="mcard-sub ok">Before failure</div>
+          </div>
+        </div>
+        <div class="panel" id="pred-full-panel" style="padding:0 0 8px">
+          <table class="log-table" id="pred-table">
+            <thead>
+              <tr>
+                <th>Server</th><th>Failure type</th><th>Severity</th>
+                <th>ETA</th><th>Confidence</th><th>Trigger metric</th>
+              </tr>
+            </thead>
+            <tbody id="pred-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- ===== REPORTS PAGE ===== -->
+      <div class="page" id="page-reports">
+        <div class="report-grid">
+          <div class="mcard">
+            <div class="mcard-label">Prediction accuracy</div>
+            <div class="mcard-value" style="color:var(--green)">87%</div>
+            <div class="mcard-sub ok">Rule-based inference</div>
+          </div>
+          <div class="mcard">
+            <div class="mcard-label">Incidents (30d)</div>
+            <div class="mcard-value" id="rep-incidents" style="color:var(--yellow)">–</div>
+            <div class="mcard-sub warn" id="rep-incidents-sub"></div>
+          </div>
+          <div class="mcard">
+            <div class="mcard-label">Availability</div>
+            <div class="mcard-value" id="rep-uptime" style="color:var(--green)">–</div>
+            <div class="mcard-sub ok">SLA compliance</div>
+          </div>
+        </div>
+        <div class="chart-wrap">
+          <div class="chart-title">CPU / Memory / Disk trend (last 12 cycles)</div>
+          <div style="display:flex;gap:16px;margin-bottom:10px;font-size:11px">
+            <span style="display:flex;align-items:center;gap:5px"><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:#ff4d6a"></span>CPU %</span>
+            <span style="display:flex;align-items:center;gap:5px"><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:#4d9eff"></span>Memory %</span>
+            <span style="display:flex;align-items:center;gap:5px"><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:#f5c842"></span>Disk %</span>
+          </div>
+          <div style="position:relative;height:220px"><canvas id="trendChart" role="img" aria-label="Line chart of CPU memory and disk trends">CPU, memory and disk usage over 12 monitoring cycles.</canvas></div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+          <div class="chart-wrap" style="margin:0">
+            <div class="chart-title">Alert distribution by type</div>
+            <div style="position:relative;height:180px"><canvas id="alertTypeChart" role="img" aria-label="Bar chart of alert counts by category"></canvas></div>
+          </div>
+          <div class="chart-wrap" style="margin:0">
+            <div class="chart-title">Server health scores</div>
+            <div style="position:relative;height:180px"><canvas id="healthChart" role="img" aria-label="Radar chart showing server health"></canvas></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===== LOGS PAGE ===== -->
+      <div class="page" id="page-logs">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
+          <div class="section-title" style="margin:0">System activity log</div>
+          <div style="display:flex;gap:8px">
+            <select id="log-filter" onchange="renderLogs()" style="background:var(--bg3);border:1px solid var(--border2);border-radius:8px;color:var(--text);font-family:var(--mono);font-size:11px;padding:5px 10px;cursor:pointer">
+              <option value="all">All levels</option>
+              <option value="CRITICAL">Critical only</option>
+              <option value="WARNING">Warnings</option>
+              <option value="INFO">Info</option>
+            </select>
+            <button class="btn btn-sm" onclick="generateLogs()">↻ Regenerate</button>
+          </div>
+        </div>
+        <div class="panel" style="padding:0;overflow:hidden">
+          <table class="log-table">
+            <thead>
+              <tr><th>Timestamp</th><th>Level</th><th>Server</th><th>Component</th><th>Message</th></tr>
+            </thead>
+            <tbody id="log-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- ===== RULES PAGE ===== -->
+      <div class="page" id="page-rules">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
+          <div>
+            <div class="section-title" style="margin:0">Rule knowledge base</div>
+            <div style="font-size:12px;color:var(--text3);font-family:var(--mono);margin-top:2px">Toggle rules to test prediction behavior in real time</div>
+          </div>
+          <span class="badge badge-info" id="rules-active-count">8 active</span>
+        </div>
+        <div class="panel" id="rules-panel" style="padding:4px 20px"></div>
+      </div>
+
+      <!-- ===== SETTINGS PAGE ===== -->
+      <div class="page" id="page-settings">
+        <div class="settings-section">
+          <div class="section-title">Account</div>
+          <div class="settings-card">
+            <div class="settings-row">
+              <div><div class="settings-row-label" id="set-name">–</div><div class="settings-row-desc">Display name</div></div>
+              <button class="btn btn-sm">Edit</button>
+            </div>
+            <div class="settings-row">
+              <div><div class="settings-row-label" id="set-company">–</div><div class="settings-row-desc">Company / Organisation</div></div>
+              <span class="badge badge-ok" id="set-role-badge">–</span>
+            </div>
+            <div class="settings-row">
+              <div><div class="settings-row-label" id="set-email">–</div><div class="settings-row-desc">Email address</div></div>
+              <button class="btn btn-sm">Change</button>
+            </div>
+          </div>
+        </div>
+        <div class="settings-section">
+          <div class="section-title">Monitoring</div>
+          <div class="settings-card">
+            <div class="settings-row">
+              <div><div class="settings-row-label">Collection interval</div><div class="settings-row-desc">How often metrics are collected</div></div>
+              <input class="settings-input" value="60 seconds">
+            </div>
+            <div class="settings-row">
+              <div><div class="settings-row-label">Data retention</div><div class="settings-row-desc">How long historical data is stored</div></div>
+              <input class="settings-input" value="90 days">
+            </div>
+            <div class="settings-row">
+              <div><div class="settings-row-label">Alert aggregation window</div><div class="settings-row-desc">Time window for grouping similar alerts</div></div>
+              <input class="settings-input" value="5 minutes">
+            </div>
+          </div>
+        </div>
+        <div class="settings-section">
+          <div class="section-title">Notifications</div>
+          <div class="settings-card">
+            <div class="settings-row">
+              <div><div class="settings-row-label">Email alerts</div><div class="settings-row-desc">Receive alerts via email</div></div>
+              <label class="toggle"><input type="checkbox" checked><span class="slider-t"></span></label>
+            </div>
+            <div class="settings-row">
+              <div><div class="settings-row-label">SMS alerts</div><div class="settings-row-desc">Critical alerts via SMS</div></div>
+              <label class="toggle"><input type="checkbox"><span class="slider-t"></span></label>
+            </div>
+            <div class="settings-row">
+              <div><div class="settings-row-label">Slack integration</div><div class="settings-row-desc">Push alerts to Slack channel</div></div>
+              <label class="toggle"><input type="checkbox"><span class="slider-t"></span></label>
+            </div>
+            <div class="settings-row">
+              <div><div class="settings-row-label">Dashboard notifications</div><div class="settings-row-desc">In-app notification panel</div></div>
+              <label class="toggle"><input type="checkbox" checked><span class="slider-t"></span></label>
+            </div>
+          </div>
+        </div>
+        <div class="settings-section">
+          <div class="section-title">Thresholds</div>
+          <div class="settings-card">
+            <div class="settings-row">
+              <div><div class="settings-row-label">CPU warning threshold</div><div class="settings-row-desc">Trigger warning alert above this level</div></div>
+              <input class="settings-input" value="75%">
+            </div>
+            <div class="settings-row">
+              <div><div class="settings-row-label">CPU critical threshold</div><div class="settings-row-desc">Trigger critical alert above this level</div></div>
+              <input class="settings-input" value="90%">
+            </div>
+            <div class="settings-row">
+              <div><div class="settings-row-label">Memory warning threshold</div><div class="settings-row-desc">RAM usage warning trigger</div></div>
+              <input class="settings-input" value="80%">
+            </div>
+            <div class="settings-row">
+              <div><div class="settings-row-label">Disk critical threshold</div><div class="settings-row-desc">Disk space critical trigger</div></div>
+              <input class="settings-input" value="90%">
+            </div>
+          </div>
+        </div>
+        <div style="display:flex;gap:12px">
+          <button class="btn btn-primary">Save settings</button>
+          <button class="btn btn-danger">Reset to defaults</button>
+        </div>
+      </div>
+
+      <!-- ===== ADMIN PAGE ===== -->
+      <div class="page" id="page-admin">
+        <div class="panel" style="padding:14px 16px;margin-bottom:14px">
+          <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:14px">
+            <div>
+              <div class="section-title" style="margin:0">Admin console</div>
+              <div style="font-size:12px;color:var(--text3);font-family:var(--mono);margin-top:4px">
+                Manage demo users/logins and add server/API/cloud connections (AWS/Azure + location).
+              </div>
+            </div>
+            <span class="badge badge-info" id="admin-badge">Admin</span>
+          </div>
+        </div>
+
+        <div class="admin-tabs">
+          <button class="admin-tab active" id="admin-tab-users" onclick="adminShowTab('users')">Users & Logins</button>
+          <button class="admin-tab" id="admin-tab-connections" onclick="adminShowTab('connections')">Connections</button>
+        </div>
+
+        <div class="admin-tabpage active" id="admin-page-users">
+          <div class="panel" style="padding:0;overflow:hidden">
+            <table class="log-table">
+              <thead>
+              <tr>
+                <th>Type</th>
+                <th>User</th>
+                <th>Email (login)</th>
+                <th>Company</th>
+                <th>Role</th>
+                <th>Admin</th>
+                <th>Password</th>
+              </tr>
+              </thead>
+              <tbody id="admin-users-tbody"></tbody>
+            </table>
+          </div>
+          <div style="margin-top:10px;font-size:11px;color:var(--text3);font-family:var(--mono)">
+            Note: With the API backend, passwords are hashed server-side and are not listed here for registered users. Demo rows still show <code>demo123</code> for the seeded accounts only.
+          </div>
+        </div>
+
+        <div class="admin-tabpage" id="admin-page-connections">
+          <div class="panel" style="margin-bottom:14px">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+              <div>
+                <div class="section-title" style="margin:0">Add connection</div>
+                <div style="font-size:12px;color:var(--text3);font-family:var(--mono);margin-top:3px">On‑prem server, API endpoint, or cloud server (AWS/Azure)</div>
+              </div>
+            </div>
+
+            <div class="admin-form">
+              <div class="admin-field">
+                <label class="admin-label">Connection type</label>
+                <select class="admin-input" id="conn-type" onchange="adminOnConnTypeChange()">
+                  <option value="server">On‑prem Server</option>
+                  <option value="api">API Endpoint</option>
+                  <option value="cloud">Cloud Server</option>
+                </select>
+              </div>
+              <div class="admin-field">
+                <label class="admin-label">Name</label>
+                <input class="admin-input" id="conn-name" placeholder="e.g. Payroll API / Web-01 / Prod VM">
+              </div>
+              <div class="admin-field" id="conn-host-field">
+                <label class="admin-label" id="conn-host-label">IP / Host</label>
+                <input class="admin-input" id="conn-host" placeholder="e.g. 192.168.1.10 or api.company.com">
+              </div>
+              <div class="admin-field" id="conn-provider-field" hidden>
+                <label class="admin-label">Provider</label>
+                <select class="admin-input" id="conn-provider">
+                  <option value="AWS">AWS</option>
+                  <option value="Azure">Azure</option>
+                </select>
+              </div>
+              <div class="admin-field" id="conn-location-field" hidden>
+                <label class="admin-label">Location / Region</label>
+                <input class="admin-input" id="conn-location" placeholder="e.g. eu-west-1 / West Europe / Lagos DC">
+              </div>
+              <div class="admin-field admin-field-actions">
+                <button class="btn btn-primary" onclick="adminAddConnection()">Add</button>
+                <button class="btn" onclick="adminResetConnectionForm()">Reset</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel" style="padding:0;overflow:hidden">
+            <table class="log-table">
+              <thead>
+              <tr>
+                <th>Name</th>
+                <th>Type</th>
+                <th>Host / Provider</th>
+                <th>Location</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+              </thead>
+              <tbody id="admin-connections-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+    </div><!-- /page-content -->
+  </div><!-- /main -->
+</div><!-- /app-shell -->
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script src="js/api.js"></script>
+<script src="js/users.js"></script>
+<script src="js/userdata.js"></script>
+<script>
+// ===== AUTH CHECK =====
+let USER = null;
+let PROFILE = USER_PROFILES.adaeze;
+
+async function loadAuth() {
+  // Prefer API token auth when backend is running; fallback to legacy sessionStorage demo auth.
+  if (window.SG_API && window.SG_API.getToken()) {
+    const me = await window.SG_API.me();
+    USER = {
+      email: me.email,
+      name: me.name,
+      role: me.role,
+      company: me.company,
+      color: me.color,
+      colorBg: me.colorBg,
+      initials: me.initials,
+      profile: me.profile,
+      isAdmin: me.isAdmin
+    };
+    sessionStorage.setItem('sg_user', JSON.stringify(USER));
+  } else {
+    const raw = sessionStorage.getItem('sg_user');
+    if (!raw) throw new Error('Not signed in');
+    USER = JSON.parse(raw || '{}');
+  }
+  PROFILE = USER_PROFILES[USER.profile] || USER_PROFILES.adaeze;
+}
+
+// ===== STATE =====
+let metrics = {}, alerts = [], preds = [], logs = [], trendHistory = [];
+let chartsInited = false;
+let notifItems = [], unreadCount = 0;
+
+const RULES = [
+  { name: 'High CPU threshold',       cond: 'CPU > 90% sustained 5 min → Critical',    enabled: true,  sev: 'critical', key: 'cpu',  thresh: 90 },
+  { name: 'CPU warning level',         cond: 'CPU > 75% → Warning',                     enabled: true,  sev: 'warning',  key: 'cpu',  thresh: 75 },
+  { name: 'Memory pressure',           cond: 'RAM > 85% → Warning',                     enabled: true,  sev: 'warning',  key: 'mem',  thresh: 85 },
+  { name: 'Memory critical',           cond: 'RAM > 92% → Critical',                    enabled: true,  sev: 'critical', key: 'mem',  thresh: 92 },
+  { name: 'Disk space critical',       cond: 'Disk > 90% → Critical',                   enabled: true,  sev: 'critical', key: 'disk', thresh: 90 },
+  { name: 'Disk space warning',        cond: 'Disk > 80% trending → Warning',            enabled: true,  sev: 'warning',  key: 'disk', thresh: 80 },
+  { name: 'Network anomaly',           cond: 'Packet loss / net > 80% → Warning',        enabled: true,  sev: 'warning',  key: 'net',  thresh: 80 },
+  { name: 'High temperature alert',    cond: 'CPU temp > 70°C → Critical',               enabled: true,  sev: 'critical', key: 'temp', thresh: 70 },
+];
+
+// ===== INIT =====
+function init() {
+  // Set sidebar user info
+  document.getElementById('sb-avatar').style.background = USER.colorBg;
+  document.getElementById('sb-avatar').style.color = USER.color;
+  document.getElementById('sb-avatar').textContent = USER.initials;
+  document.getElementById('sb-name').textContent = USER.name;
+  document.getElementById('sb-role').textContent = USER.role;
+  document.getElementById('tb-sub').textContent = PROFILE.company + ' — ' + PROFILE.industry;
+
+  // Admin visibility
+  const isAdmin = !!USER.isAdmin;
+  document.getElementById('admin-section-label').hidden = !isAdmin;
+  document.getElementById('nav-admin').hidden = !isAdmin;
+
+  // Settings page
+  document.getElementById('set-name').textContent = USER.name;
+  document.getElementById('set-company').textContent = PROFILE.company;
+  document.getElementById('set-email').textContent = USER.email;
+  document.getElementById('set-role-badge').textContent = USER.role;
+
+  // Init metrics from profile
+  PROFILE.servers.forEach(s => {
+    metrics[s.id] = { ...PROFILE.baseMetrics[s.id] };
+  });
+
+  generateLogs();
+  generateNotifs();
+  runRules();
+  updateAll();
+  setInterval(tickMetrics, 3000);
+  setInterval(updateClock, 1000);
+  updateClock();
+
+  if (isAdmin) initAdmin();
+}
+
+function updateClock() {
+  document.getElementById('topbar-clock').textContent = new Date().toLocaleTimeString();
+}
+
+// ===== METRICS TICK =====
+function tickMetrics() {
+  PROFILE.servers.forEach(s => {
+    const m = metrics[s.id];
+    const base = PROFILE.baseMetrics[s.id];
+    // Drift slowly toward base with some noise
+    m.cpu  = clamp(m.cpu  + (Math.random() * 8 - 3.5),  5,   100);
+    m.mem  = clamp(m.mem  + (Math.random() * 4 - 1.5),  10,  100);
+    m.disk = clamp(m.disk + (Math.random() * 0.8 - 0.2),10,  100);
+    m.net  = clamp(m.net  + (Math.random() * 6 - 2.5),  0,   100);
+    m.temp = clamp(m.temp + (Math.random() * 3 - 1.2),  30,  95);
+  });
+  runRules();
+  updateAll();
+}
+function clamp(v,mn,mx){return Math.min(mx,Math.max(mn,Math.round(v*10)/10));}
+
+// ===== RULE ENGINE =====
+function runRules() {
+  preds = [];
+  const activeRules = RULES.filter(r => r.enabled);
+  PROFILE.servers.forEach(s => {
+    const m = metrics[s.id];
+    const vals = { cpu: m.cpu, mem: m.mem, disk: m.disk, net: m.net, temp: m.temp };
+    activeRules.forEach(r => {
+      const val = vals[r.key];
+      if (val >= r.thresh) {
+        const margin = val - r.thresh;
+        const conf = Math.min(99, Math.round(70 + margin * 1.5));
+        const eta = r.sev === 'critical'
+          ? (margin > 5 ? '< 1 hour' : '1-4 hours')
+          : (margin > 5 ? '4-12 hours' : '12-48 hours');
+        preds.push({
+          sev: r.sev,
+          type: ruleTypeLabel(r.key, r.sev),
+          server: s.name,
+          serverId: s.id,
+          eta,
+          conf,
+          val: Math.round(val),
+          unit: r.key === 'temp' ? '°C' : '%',
+          metric: r.key.toUpperCase(),
+          rule: r.name,
+          acked: false
+        });
+      }
+    });
+  });
+  // deduplicate: one pred per server+key
+  const seen = new Set();
+  preds = preds.filter(p => {
+    const k = p.serverId + p.metric + p.sev;
+    if (seen.has(k)) return false;
+    seen.add(k); return true;
+  });
+  alerts = preds.map((p, i) => ({ ...p, id: i, time: 'just now' }));
+  updateNotifBadge();
+}
+
+function ruleTypeLabel(key, sev) {
+  const m = { cpu: 'CPU overload', mem: 'Memory exhaustion', disk: 'Disk space failure', net: 'Network anomaly', temp: 'Thermal overload' };
+  return m[key] + (sev === 'critical' ? ' [CRITICAL]' : '');
+}
+
+// ===== NOTIFICATIONS =====
+function generateNotifs() {
+  const types = [
+    { icon: '🔴', bg: 'var(--red-dim)', title: 'Critical alert triggered', desc: 'Disk space on Backup Server exceeded 91%', ts: '2 min ago', unread: true },
+    { icon: '🟡', bg: 'var(--yellow-dim)', title: 'Warning: Memory pressure', desc: 'RAM at 85% on Database Server', ts: '8 min ago', unread: true },
+    { icon: '🟢', bg: 'var(--green-dim)', title: 'Prediction resolved', desc: 'CPU load returned to normal on Web Server 01', ts: '24 min ago', unread: true },
+    { icon: 'ℹ', bg: 'var(--blue-dim)', title: 'Rule engine updated', desc: 'High temperature alert rule re-enabled', ts: '1 hour ago', unread: false },
+    { icon: '🔴', bg: 'var(--red-dim)', title: 'Server unreachable (resolved)', desc: 'App Server 01 briefly unreachable at 03:41', ts: '3 hours ago', unread: false },
+    { icon: '📊', bg: 'var(--blue-dim)', title: 'Weekly report ready', desc: 'Your system performance report for this week is ready', ts: 'Yesterday', unread: false },
+  ];
+  notifItems = types;
+  unreadCount = types.filter(t => t.unread).length;
+}
+
+function updateNotifBadge() {
+  const critCount = alerts.filter(a => a.sev === 'critical' && !a.acked).length;
+  const totalUnread = unreadCount + critCount;
+  const dot = document.getElementById('notif-red-dot');
+  dot.style.display = totalUnread > 0 ? 'block' : 'none';
+}
+
+function openNotif() {
+  const list = document.getElementById('notif-list');
+  const critAlerts = alerts.filter(a => a.sev === 'critical' && !a.acked);
+  const items = [
+    ...critAlerts.map(a => ({ icon: '🔴', bg: 'var(--red-dim)', title: '⚡ ' + a.type, desc: a.server + ' — ' + a.metric + ' at ' + a.val + a.unit, ts: 'Live', unread: true })),
+    ...notifItems
+  ];
+  list.innerHTML = items.map(n => `
+    <div class="notif-item ${n.unread ? 'unread' : ''}">
+      <div class="notif-icon" style="background:${n.bg}">${n.icon}</div>
+      <div class="notif-body">
+        <div class="notif-subject">${n.title}</div>
+        <div class="notif-desc">${n.desc}</div>
+        <div class="notif-ts">${n.ts}</div>
+      </div>
+      ${n.unread ? '<div class="notif-unread-dot"></div>' : ''}
+    </div>
+  `).join('');
+  const total = items.filter(x => x.unread).length;
+  document.getElementById('notif-count').textContent = total + ' unread';
+  document.getElementById('notif-overlay').classList.add('open');
+}
+
+function closeNotif() {
+  document.getElementById('notif-overlay').classList.remove('open');
+}
+
+function markAllRead() {
+  notifItems = notifItems.map(n => ({ ...n, unread: false }));
+  unreadCount = 0;
+  openNotif();
+  updateNotifBadge();
+}
+
+// ===== RENDER FUNCTIONS =====
+function severityClass(v) { return v > 85 ? 'crit' : v > 70 ? 'warn' : 'ok'; }
+function fillClass(v)      { return v > 85 ? 'fill-crit' : v > 70 ? 'fill-warn' : 'fill-ok'; }
+
+function serverCardHTML(s, full) {
+  const m = metrics[s.id];
+  const overall = m.cpu > 90 || m.mem > 92 || m.disk > 90 || m.temp > 70 ? 'Critical'
+                : m.cpu > 75 || m.mem > 80 || m.disk > 80 ? 'Warning' : 'Healthy';
+  const bc = overall === 'Critical' ? 'badge-crit' : overall === 'Warning' ? 'badge-warn' : 'badge-ok';
+  return `<div class="scard">
+    <div class="scard-header">
+      <div>
+        <div class="scard-name">${s.name}</div>
+        <div class="scard-role">${s.role}</div>
+        ${full ? `<div class="scard-ip">${s.ip} &middot; ${s.os}</div>` : ''}
+      </div>
+      <span class="badge ${bc}">${overall}</span>
+    </div>
+    ${['cpu','mem','disk','net'].map(k => {
+      const v = Math.round(metrics[s.id][k]);
+      return `<div class="metric-row">
+        <span class="metric-label">${k.toUpperCase()}</span>
+        <div class="meter-bg"><div class="meter-fill ${fillClass(v)}" style="width:${v}%"></div></div>
+        <span class="metric-val">${v}%</span>
+      </div>`;
+    }).join('')}
+    ${full ? `<div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border);display:flex;gap:16px">
+      <span style="font-size:11px;color:var(--text3);font-family:var(--mono)">Temp: ${Math.round(m.temp)}°C</span>
+      <span style="font-size:11px;color:var(--text3);font-family:var(--mono)">Last check: just now</span>
+    </div>` : ''}
+  </div>`;
+}
+
+function updateDashboard() {
+  const critCount = alerts.filter(a => a.sev === 'critical' && !a.acked).length;
+  const warnCount = alerts.filter(a => a.sev === 'warning' && !a.acked).length;
+  const total = alerts.filter(a => !a.acked).length;
+
+  document.getElementById('m-servers').textContent = PROFILE.servers.length;
+  document.getElementById('m-alerts').textContent = total;
+  document.getElementById('m-alerts').style.color = critCount > 0 ? 'var(--red)' : warnCount > 0 ? 'var(--yellow)' : 'var(--green)';
+  const aS = document.getElementById('m-alerts-sub');
+  aS.textContent = critCount > 0 ? critCount + ' critical' : warnCount > 0 ? warnCount + ' warnings' : 'All clear';
+  aS.className = 'mcard-sub ' + (critCount > 0 ? 'crit' : warnCount > 0 ? 'warn' : 'ok');
+  document.getElementById('m-preds').textContent = preds.length;
+  document.getElementById('m-uptime').textContent = PROFILE.uptime;
+
+  // Nav badge
+  const nb = document.getElementById('nav-alert-badge');
+  nb.textContent = total > 0 ? total : '';
+
+  // Server grid
+  document.getElementById('dash-server-grid').innerHTML = PROFILE.servers.slice(0,4).map(s => serverCardHTML(s, false)).join('');
+
+  // Predictions
+  const dp = document.getElementById('dash-preds');
+  if (preds.length === 0) {
+    dp.innerHTML = '<div class="empty-state">No active predictions — all systems nominal ✓</div>';
+  } else {
+    dp.innerHTML = preds.slice(0, 5).map(p => `
+      <div class="pred-item">
+        <div class="pred-header">
+          <span class="pred-type" style="font-size:13px">${p.server}</span>
+          <span class="badge ${p.sev === 'critical' ? 'badge-crit' : 'badge-warn'}">${p.sev}</span>
+        </div>
+        <div class="pred-meta">${p.type} &middot; ETA: ${p.eta}</div>
+        <div class="conf-bar">
+          <div class="conf-track"><div class="conf-fill" style="width:${p.conf}%"></div></div>
+          <span class="conf-label">${p.conf}%</span>
+        </div>
+      </div>`).join('');
+  }
+
+  // Recent alerts
+  const ra = document.getElementById('dash-recent-alerts');
+  const recent = alerts.filter(a => !a.acked).slice(0, 3);
+  if (recent.length === 0) {
+    ra.innerHTML = '<div class="empty-state">No active alerts ✓</div>';
+  } else {
+    ra.innerHTML = recent.map(a => `
+      <div class="alert-item ${a.sev}">
+        <div class="alert-dot ${a.sev}"></div>
+        <div class="alert-body">
+          <div class="alert-title">${a.type}</div>
+          <div class="alert-desc">${a.server} &middot; ${a.metric}: ${a.val}${a.unit}</div>
+        </div>
+        <span class="badge ${a.sev === 'critical' ? 'badge-crit' : 'badge-warn'}">${a.sev}</span>
+      </div>`).join('');
+  }
+}
+
+function updateServers() {
+  document.getElementById('all-server-grid').innerHTML = PROFILE.servers.map(s => serverCardHTML(s, true)).join('');
+}
+
+function updateAlerts() {
+  const active = alerts.filter(a => !a.acked);
+  document.getElementById('alerts-subtitle').textContent = active.length + ' active — ' + alerts.filter(a=>a.sev==='critical'&&!a.acked).length + ' critical, ' + alerts.filter(a=>a.sev==='warning'&&!a.acked).length + ' warnings';
+  const panel = document.getElementById('alerts-panel');
+  if (active.length === 0) {
+    panel.innerHTML = '<div class="empty-state">No active alerts — all systems healthy ✓</div>';
+    return;
+  }
+  panel.innerHTML = active.map(a => `
+    <div class="alert-item ${a.sev}" id="alrt-${a.id}">
+      <div class="alert-dot ${a.sev}"></div>
+      <div class="alert-body">
+        <div class="alert-title">${a.type}</div>
+        <div class="alert-desc">${a.server} &middot; ${a.metric} at ${a.val}${a.unit} &middot; Confidence: ${a.conf}%</div>
+        <div class="alert-foot">
+          <span class="alert-time">${a.time}</span>
+          <span class="alert-time">ETA: ${a.eta}</span>
+          <span class="badge ${a.sev==='critical'?'badge-crit':'badge-warn'}">${a.sev}</span>
+        </div>
+      </div>
+      <button class="ack-btn" onclick="ackAlert(${a.id})">Acknowledge</button>
+    </div>`).join('');
+}
+
+function updatePredictions() {
+  document.getElementById('pred-total').textContent = preds.length;
+  const tbody = document.getElementById('pred-tbody');
+  if (preds.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:30px;color:var(--text3)">No predictions — all systems nominal</td></tr>';
+    return;
+  }
+  tbody.innerHTML = preds.map(p => `
+    <tr>
+      <td style="color:var(--text)">${p.server}</td>
+      <td>${p.type.replace(' [CRITICAL]','').replace(' [WARNING]','')}</td>
+      <td><span class="badge ${p.sev==='critical'?'badge-crit':'badge-warn'}">${p.sev}</span></td>
+      <td>${p.eta}</td>
+      <td>
+        <div style="display:flex;align-items:center;gap:6px">
+          <div style="width:60px;height:4px;background:var(--bg4);border-radius:2px;overflow:hidden">
+            <div style="width:${p.conf}%;height:100%;background:var(--green);border-radius:2px"></div>
+          </div>
+          <span style="font-size:11px;color:var(--text3)">${p.conf}%</span>
+        </div>
+      </td>
+      <td><span style="color:var(--blue);font-family:var(--mono);font-size:11px">${p.metric}=${p.val}${p.unit}</span></td>
+    </tr>`).join('');
+}
+
+function updateReports() {
+  document.getElementById('rep-incidents').textContent = PROFILE.incidents30d;
+  document.getElementById('rep-incidents-sub').textContent = PROFILE.incidents30d + ' total this month';
+  document.getElementById('rep-uptime').textContent = PROFILE.uptime;
+
+  const avgCpu  = Math.round(PROFILE.servers.map(s=>metrics[s.id].cpu).reduce((a,b)=>a+b,0)/PROFILE.servers.length);
+  const avgMem  = Math.round(PROFILE.servers.map(s=>metrics[s.id].mem).reduce((a,b)=>a+b,0)/PROFILE.servers.length);
+  const avgDisk = Math.round(PROFILE.servers.map(s=>metrics[s.id].disk).reduce((a,b)=>a+b,0)/PROFILE.servers.length);
+  trendHistory.push({ cpu: avgCpu, mem: avgMem, disk: avgDisk });
+  if (trendHistory.length > 12) trendHistory.shift();
+  if (!chartsInited && trendHistory.length > 1) { initCharts(); chartsInited = true; }
+  else if (chartsInited) updateCharts();
+}
+
+function updateRules() {
+  const active = RULES.filter(r => r.enabled).length;
+  document.getElementById('rules-active-count').textContent = active + ' active';
+  document.getElementById('rules-panel').innerHTML = RULES.map((r, i) => `
+    <div class="rule-item">
+      <div style="flex:1">
+        <div class="rule-name">${r.name}</div>
+        <div class="rule-cond">${r.cond}</div>
+        <div class="rule-meta">
+          <span class="badge ${r.sev==='critical'?'badge-crit':'badge-warn'}">${r.sev}</span>
+          <span style="font-size:10px;color:var(--text3);font-family:var(--mono)">key: ${r.key} &nbsp;threshold: ${r.thresh}${r.key==='temp'?'°C':'%'}</span>
+        </div>
+      </div>
+      <label class="toggle">
+        <input type="checkbox" ${r.enabled?'checked':''} onchange="RULES[${i}].enabled=this.checked;runRules();updateAll()">
+        <span class="slider-t"></span>
+      </label>
+    </div>`).join('');
+}
+
+// ===== LOGS =====
+const LOG_MSGS = {
+  CRITICAL: [
+    'Disk utilization exceeded critical threshold (90%)',
+    'CPU sustained above 90% for 5 minutes — failure prediction triggered',
+    'Memory near exhaustion — process OOM kill imminent',
+    'SMART disk health warning — reallocated sectors detected',
+    'Temperature threshold exceeded — thermal throttling active'
+  ],
+  WARNING: [
+    'CPU load trending upward — prediction confidence 78%',
+    'Disk usage growing at 3.2% per day — full in ~18 days',
+    'Memory usage at 82% — approaching warning threshold',
+    'Network packet loss detected: 2.4%',
+    'Service response time degraded — avg latency 1240ms'
+  ],
+  INFO: [
+    'Metric collection cycle completed successfully',
+    'Rule engine evaluation finished — 0 new predictions',
+    'Agent heartbeat received from all monitored servers',
+    'Historical data cleanup completed — freed 1.2GB',
+    'Alert acknowledged by administrator',
+    'System configuration saved',
+    'Monitoring agent v1.0.4 running normally'
+  ]
+};
+
+function generateLogs() {
+  const now = new Date();
+  logs = [];
+  const levels = ['CRITICAL','CRITICAL','WARNING','WARNING','WARNING','INFO','INFO','INFO','INFO','INFO'];
+  for (let i = 0; i < 40; i++) {
+    const dt = new Date(now - i * 90000 - Math.random() * 60000);
+    const level = levels[Math.floor(Math.random() * levels.length)];
+    const msgs = LOG_MSGS[level];
+    const server = PROFILE.servers[Math.floor(Math.random() * PROFILE.servers.length)];
+    const comps = ['RuleEngine','MetricCollector','AlertManager','AgentProxy','DataIngestion'];
+    logs.push({
+      ts: dt.toLocaleTimeString() + ' ' + dt.toLocaleDateString(),
+      level,
+      server: server.name,
+      component: comps[Math.floor(Math.random() * comps.length)],
+      msg: msgs[Math.floor(Math.random() * msgs.length)]
+    });
+  }
+  renderLogs();
+}
+
+function renderLogs() {
+  const filter = document.getElementById('log-filter')?.value || 'all';
+  const filtered = filter === 'all' ? logs : logs.filter(l => l.level === filter);
+  const colors = { CRITICAL:'var(--red)', WARNING:'var(--yellow)', INFO:'var(--blue)' };
+  const bgs    = { CRITICAL:'var(--red-dim)', WARNING:'var(--yellow-dim)', INFO:'var(--blue-dim)' };
+  document.getElementById('log-tbody').innerHTML = filtered.map(l => `
+    <tr>
+      <td style="white-space:nowrap">${l.ts}</td>
+      <td><span class="log-level" style="background:${bgs[l.level]};color:${colors[l.level]}">${l.level}</span></td>
+      <td>${l.server}</td>
+      <td style="color:var(--text3)">${l.component}</td>
+      <td>${l.msg}</td>
+    </tr>`).join('');
+}
+
+// ===== CHARTS =====
+let tChart, atChart, hChart;
+function initCharts() {
+  const labels = trendHistory.map((_, i) => 'T-' + (trendHistory.length - 1 - i));
+  tChart = new Chart(document.getElementById('trendChart'), {
+    type: 'line',
+    data: { labels, datasets: [
+      { label:'CPU %',    data: trendHistory.map(d=>d.cpu),  borderColor:'#ff4d6a', backgroundColor:'rgba(255,77,106,0.08)', tension:0.35, fill:true, borderDash:[], pointRadius:3 },
+      { label:'Memory %', data: trendHistory.map(d=>d.mem),  borderColor:'#4d9eff', backgroundColor:'rgba(77,158,255,0.08)', tension:0.35, fill:true, borderDash:[5,4], pointRadius:3 },
+      { label:'Disk %',   data: trendHistory.map(d=>d.disk), borderColor:'#f5c842', backgroundColor:'rgba(245,200,66,0.08)', tension:0.35, fill:true, borderDash:[2,3], pointRadius:3 }
+    ]},
+    options: { responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}},
+      scales:{ y:{min:0,max:100,grid:{color:'rgba(255,255,255,0.05)'},ticks:{color:'#4d5a6e',font:{size:10}}},
+               x:{grid:{color:'rgba(255,255,255,0.03)'},ticks:{color:'#4d5a6e',font:{size:10}}} } }
+  });
+  const types=['CPU','Memory','Disk','Network','Temperature'];
+  const counts=types.map(t=>preds.filter(p=>p.metric===t.substring(0,3).toUpperCase()||(t==='Temperature'&&p.metric==='TEMP')||(t==='Network'&&p.metric==='NET')).length);
+  atChart = new Chart(document.getElementById('alertTypeChart'), {
+    type:'bar',
+    data:{ labels:types, datasets:[{ data:counts, backgroundColor:['rgba(255,77,106,0.7)','rgba(77,158,255,0.7)','rgba(245,200,66,0.7)','rgba(0,214,143,0.7)','rgba(255,140,66,0.7)'], borderRadius:5 }] },
+    options:{ responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}},
+      scales:{y:{min:0,beginAtZero:true,grid:{color:'rgba(255,255,255,0.05)'},ticks:{color:'#4d5a6e',font:{size:10},stepSize:1}},
+              x:{grid:{color:'rgba(255,255,255,0.03)'},ticks:{color:'#4d5a6e',font:{size:10}}}} }
+  });
+  const serverNames = PROFILE.servers.map(s=>s.name.substring(0,8));
+  const healthScores = PROFILE.servers.map(s=>{
+    const m=metrics[s.id];
+    return Math.max(0,100-Math.round((m.cpu*0.3+m.mem*0.3+m.disk*0.2+m.net*0.1+m.temp*0.1)));
+  });
+  hChart = new Chart(document.getElementById('healthChart'), {
+    type:'bar',
+    data:{ labels:serverNames, datasets:[{ data:healthScores,
+      backgroundColor: healthScores.map(v=>v>80?'rgba(0,214,143,0.7)':v>60?'rgba(245,200,66,0.7)':'rgba(255,77,106,0.7)'), borderRadius:5 }] },
+    options:{ responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}},
+      scales:{y:{min:0,max:100,grid:{color:'rgba(255,255,255,0.05)'},ticks:{color:'#4d5a6e',font:{size:10}}},
+              x:{grid:{color:'rgba(255,255,255,0.03)'},ticks:{color:'#4d5a6e',font:{size:10},maxRotation:30}}} }
+  });
+}
+
+function updateCharts() {
+  if (!tChart) return;
+  const labels = trendHistory.map((_,i)=>'T-'+(trendHistory.length-1-i));
+  tChart.data.labels=labels;
+  tChart.data.datasets[0].data=trendHistory.map(d=>d.cpu);
+  tChart.data.datasets[1].data=trendHistory.map(d=>d.mem);
+  tChart.data.datasets[2].data=trendHistory.map(d=>d.disk);
+  tChart.update('none');
+}
+
+// ===== ACTIONS =====
+function ackAlert(id) { const a = alerts.find(x=>x.id===id); if(a) a.acked=true; updateAll(); }
+function acknowledgeAll() { alerts.forEach(a=>a.acked=true); updateAll(); }
+function refreshData() { tickMetrics(); generateLogs(); }
+function doLogout() {
+  sessionStorage.removeItem('sg_user');
+  if (window.SG_API) window.SG_API.clearToken();
+  window.location.href='login.html';
+}
+
+function updateAll() {
+  updateDashboard();
+  updateServers();
+  updateAlerts();
+  updatePredictions();
+  updateReports();
+  updateRules();
+  updateNotifBadge();
+}
+
+function showPage(name, el) {
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  document.getElementById('page-'+name).classList.add('active');
+  if (el) el.classList.add('active');
+  const titles = { dashboard:'Dashboard', servers:'Servers', alerts:'Alerts', predictions:'Predictions', reports:'Reports', logs:'System Logs', rules:'Rules Engine', settings:'Settings', admin:'Admin' };
+  document.getElementById('tb-title').textContent = titles[name] || name;
+}
+
+// ===== ADMIN =====
+const SG_CONN_KEY = 'sg_connections_v1';
+let sgConnections = [];
+
+function initAdmin() {
+  document.getElementById('admin-badge').textContent = USER.name + ' (admin)';
+  adminLoadConnections();
+  adminRenderUsers();
+  adminOnConnTypeChange();
+  adminRenderConnections();
+}
+
+function adminShowTab(tab) {
+  document.querySelectorAll('.admin-tab').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.admin-tabpage').forEach(p => p.classList.remove('active'));
+  document.getElementById('admin-tab-' + tab).classList.add('active');
+  document.getElementById('admin-page-' + tab).classList.add('active');
+}
+
+function adminRenderUsers() {
+  const users = typeof window.sgListUsers === 'function' ? window.sgListUsers() : [];
+  const tbody = document.getElementById('admin-users-tbody');
+  if (!tbody) return;
+  const usingApi = !!(window.SG_API && window.SG_API.getToken && window.SG_API.getToken());
+  if (users.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:24px;color:var(--text3)">No users found</td></tr>';
+    return;
+  }
+  tbody.innerHTML = users.map(u => `
+    <tr>
+      <td><span class="badge ${u.source === 'registered' ? 'badge-info' : ''}">${u.source || 'demo'}</span></td>
+      <td style="color:var(--text)">${u.name}</td>
+      <td>${u.email}</td>
+      <td>${u.company}</td>
+      <td>${u.role}</td>
+      <td>${u.isAdmin ? '<span class="badge badge-ok">yes</span>' : '<span class="badge">no</span>'}</td>
+      <td><span style="color:var(--text3)">${usingApi && u.source === 'registered' ? '— (hashed on server)' : (usingApi && u.source === 'demo' ? 'demo123 (seeded)' : (u.password || '—'))}</span></td>
+    </tr>
+  `).join('');
+}
+
+function adminLoadConnections() {
+  // Prefer backend storage if available; fallback to localStorage.
+  if (window.SG_API && window.SG_API.getToken && window.SG_API.getToken()) {
+    sgConnections = [];
+    window.SG_API.listConnections()
+      .then(rows => {
+        sgConnections = (rows || []).map(r => ({
+          id: String(r.id),
+          type: r.type,
+          name: r.name,
+          host: r.host,
+          provider: r.provider,
+          location: r.location,
+          status: r.status || 'unknown',
+          lastCheckedAt: r.lastCheckedAt || null
+        }));
+        adminRenderConnections();
+      })
+      .catch(() => {
+        // backend not available or not authorized
+        try {
+          const raw = localStorage.getItem(SG_CONN_KEY);
+          sgConnections = raw ? JSON.parse(raw) : [];
+        } catch {
+          sgConnections = [];
+        }
+        adminRenderConnections();
+      });
+    return;
+  }
+
+  try {
+    const raw = localStorage.getItem(SG_CONN_KEY);
+    sgConnections = raw ? JSON.parse(raw) : [];
+  } catch {
+    sgConnections = [];
+  }
+}
+
+function adminSaveConnections() {
+  // local fallback only
+  localStorage.setItem(SG_CONN_KEY, JSON.stringify(sgConnections));
+}
+
+function adminResetConnectionForm() {
+  document.getElementById('conn-type').value = 'server';
+  document.getElementById('conn-name').value = '';
+  document.getElementById('conn-host').value = '';
+  document.getElementById('conn-provider').value = 'AWS';
+  document.getElementById('conn-location').value = '';
+  adminOnConnTypeChange();
+}
+
+function adminOnConnTypeChange() {
+  const type = document.getElementById('conn-type')?.value || 'server';
+  const providerField = document.getElementById('conn-provider-field');
+  const locationField = document.getElementById('conn-location-field');
+  const hostLabel = document.getElementById('conn-host-label');
+  const hostInput = document.getElementById('conn-host');
+
+  if (type === 'api') {
+    hostLabel.textContent = 'URL / Host';
+    hostInput.placeholder = 'e.g. https://api.company.com/health';
+  } else if (type === 'cloud') {
+    hostLabel.textContent = 'Instance / Host (optional)';
+    hostInput.placeholder = 'e.g. i-0abc123... / vm-prod-01 / 10.0.0.10';
+  } else {
+    hostLabel.textContent = 'IP / Host';
+    hostInput.placeholder = 'e.g. 192.168.1.10';
+  }
+
+  providerField.hidden = type !== 'cloud';
+  locationField.hidden = type !== 'cloud';
+}
+
+function adminAddConnection() {
+  const type = document.getElementById('conn-type').value;
+  const name = (document.getElementById('conn-name').value || '').trim();
+  const host = (document.getElementById('conn-host').value || '').trim();
+  const provider = document.getElementById('conn-provider').value;
+  const location = (document.getElementById('conn-location').value || '').trim();
+
+  if (!name) { alert('Please enter a connection name.'); return; }
+  if (type !== 'cloud' && !host) { alert('Please enter an IP/Host/URL.'); return; }
+  if (type === 'cloud' && (!location || !provider)) { alert('Please select provider and location/region.'); return; }
+
+  if (window.SG_API && window.SG_API.getToken && window.SG_API.getToken()) {
+    window.SG_API.createConnection({
+      type,
+      name,
+      host,
+      provider: type === 'cloud' ? provider : '',
+      location: type === 'cloud' ? location : (location || '')
+    })
+      .then(() => {
+        adminResetConnectionForm();
+        adminLoadConnections();
+      })
+      .catch((e) => alert(e?.message || 'Failed to create connection'));
+    return;
+  }
+
+  const id = 'c_' + Math.random().toString(16).slice(2) + Date.now().toString(16);
+  sgConnections.unshift({
+    id,
+    type,
+    name,
+    host,
+    provider: type === 'cloud' ? provider : '',
+    location: type === 'cloud' ? location : (location || ''),
+    status: 'unknown',
+    lastCheckedAt: null,
+    createdAt: new Date().toISOString()
+  });
+  adminSaveConnections();
+  adminRenderConnections();
+  adminResetConnectionForm();
+}
+
+function adminDeleteConnection(id) {
+  if (window.SG_API && window.SG_API.getToken && window.SG_API.getToken() && String(id).match(/^\d+$/)) {
+    window.SG_API.deleteConnection(Number(id))
+      .then(() => adminLoadConnections())
+      .catch((e) => alert(e?.message || 'Failed to delete connection'));
+    return;
+  }
+  sgConnections = sgConnections.filter(c => c.id !== id);
+  adminSaveConnections();
+  adminRenderConnections();
+}
+
+function adminTestConnection(id) {
+  const c = sgConnections.find(x => x.id === id);
+  if (!c) return;
+
+  if (window.SG_API && window.SG_API.getToken && window.SG_API.getToken() && String(id).match(/^\d+$/)) {
+    c.status = 'checking';
+    adminRenderConnections();
+    window.SG_API.testConnection(Number(id))
+      .then(() => adminLoadConnections())
+      .catch((e) => {
+        adminLoadConnections();
+        alert(e?.message || 'Failed to test connection');
+      });
+    return;
+  }
+
+  c.status = 'checking';
+  c.lastCheckedAt = new Date().toISOString();
+  adminRenderConnections();
+
+  // Demo-only "live" check simulation
+  setTimeout(() => {
+    const r = Math.random();
+    c.status = r > 0.12 ? 'online' : r > 0.06 ? 'degraded' : 'offline';
+    c.lastCheckedAt = new Date().toISOString();
+    adminSaveConnections();
+    adminRenderConnections();
+  }, 700 + Math.random() * 800);
+}
+
+function adminStatusBadge(status) {
+  if (status === 'online') return '<span class="badge badge-ok">online</span>';
+  if (status === 'degraded') return '<span class="badge badge-warn">degraded</span>';
+  if (status === 'offline') return '<span class="badge badge-crit">offline</span>';
+  if (status === 'checking') return '<span class="badge badge-info">checking</span>';
+  return '<span class="badge">unknown</span>';
+}
+
+function adminRenderConnections() {
+  const tbody = document.getElementById('admin-connections-tbody');
+  if (!tbody) return;
+  if (!Array.isArray(sgConnections) || sgConnections.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:24px;color:var(--text3)">No connections yet. Add one above.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = sgConnections.map(c => {
+    const typeLabel = c.type === 'api' ? 'API' : c.type === 'cloud' ? 'Cloud' : 'Server';
+    const hostOrProvider = c.type === 'cloud'
+      ? `${c.provider}${c.host ? ' · ' + c.host : ''}`
+      : (c.host || '—');
+    const loc = c.type === 'cloud' ? (c.location || '—') : (c.location || '—');
+    return `
+      <tr>
+        <td style="color:var(--text)">${escapeHtml(c.name)}</td>
+        <td>${typeLabel}</td>
+        <td>${escapeHtml(hostOrProvider)}</td>
+        <td>${escapeHtml(loc)}</td>
+        <td>${adminStatusBadge(c.status)}</td>
+        <td>
+          <button class="btn btn-sm" onclick="adminTestConnection('${c.id}')">Test</button>
+          <button class="btn btn-sm btn-danger" onclick="adminDeleteConnection('${c.id}')">Delete</button>
+        </td>
+      </tr>
+    `;
+  }).join('');
+}
+
+function escapeHtml(s) {
+  return String(s ?? '')
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#039;');
+}
+
+// ===== START =====
+loadAuth()
+  .then(() => init())
+  .catch(() => { window.location.href = 'login.html'; });
+</script>
+</body>
+</html>

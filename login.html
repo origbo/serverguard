@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ServerGuard SME — Login</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Syne:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #0a0d12; --bg2: #0f1318; --bg3: #151a22; --bg4: #1c2330;
+      --border: rgba(255,255,255,0.07); --border2: rgba(255,255,255,0.14);
+      --text: #e8edf4; --text2: #8b95a8; --text3: #4d5a6e;
+      --green: #00d68f; --green-dim: rgba(0,214,143,0.12); --green-glow: rgba(0,214,143,0.25);
+      --red: #ff4d6a; --red-dim: rgba(255,77,106,0.12);
+      --font: 'Syne', sans-serif; --mono: 'JetBrains Mono', monospace;
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; background: var(--bg); color: var(--text); font-family: var(--font); }
+
+    .bg-grid {
+      position: fixed; inset: 0; z-index: 0;
+      background-image: linear-gradient(rgba(0,214,143,0.03) 1px, transparent 1px),
+                        linear-gradient(90deg, rgba(0,214,143,0.03) 1px, transparent 1px);
+      background-size: 40px 40px;
+    }
+    .bg-glow {
+      position: fixed; top: -200px; left: 50%; transform: translateX(-50%);
+      width: 600px; height: 400px;
+      background: radial-gradient(ellipse, rgba(0,214,143,0.08) 0%, transparent 70%);
+      z-index: 0; pointer-events: none;
+    }
+
+    .login-wrap {
+      position: relative; z-index: 1;
+      min-height: 100vh;
+      display: flex; align-items: center; justify-content: center;
+      padding: 40px 20px;
+    }
+    .login-box {
+      width: 100%; max-width: 440px;
+      background: var(--bg2);
+      border: 1px solid var(--border2);
+      border-radius: 20px;
+      padding: 40px;
+      animation: slideUp 0.5s ease;
+    }
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .login-logo {
+      text-align: center;
+      margin-bottom: 32px;
+    }
+    .login-logo .mark {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 52px; height: 52px;
+      background: var(--green-dim);
+      border: 1px solid var(--green);
+      border-radius: 14px;
+      font-size: 24px;
+      margin-bottom: 14px;
+    }
+    .login-logo h1 {
+      font-size: 22px; font-weight: 700; letter-spacing: -0.5px;
+    }
+    .login-logo h1 span { color: var(--green); }
+    .login-logo p {
+      font-size: 12px; color: var(--text3); font-family: var(--mono);
+      margin-top: 4px; letter-spacing: 1px; text-transform: uppercase;
+    }
+
+    .form-group { margin-bottom: 18px; }
+    .form-label {
+      display: block;
+      font-size: 11px; font-weight: 600;
+      color: var(--text3); font-family: var(--mono);
+      text-transform: uppercase; letter-spacing: 1px;
+      margin-bottom: 7px;
+    }
+    .form-input {
+      width: 100%;
+      background: var(--bg3);
+      border: 1px solid var(--border2);
+      border-radius: 10px;
+      color: var(--text);
+      font-family: var(--font);
+      font-size: 14px;
+      padding: 11px 14px;
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    .form-input:focus {
+      border-color: var(--green);
+      box-shadow: 0 0 0 3px var(--green-dim);
+    }
+    .form-input::placeholder { color: var(--text3); }
+
+    .form-row {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 20px;
+    }
+    .remember { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text2); cursor: pointer; }
+    .remember input[type="checkbox"] { accent-color: var(--green); cursor: pointer; }
+    .forgot { font-size: 12px; color: var(--green); text-decoration: none; cursor: pointer; }
+    .forgot:hover { text-decoration: underline; }
+
+    .btn-login {
+      width: 100%;
+      background: var(--green);
+      border: none;
+      border-radius: 10px;
+      color: #0a0d12;
+      font-family: var(--font);
+      font-size: 14px; font-weight: 700;
+      padding: 13px;
+      cursor: pointer;
+      transition: background 0.2s, box-shadow 0.2s;
+      letter-spacing: 0.3px;
+    }
+    .btn-login:hover {
+      background: #00c082;
+      box-shadow: 0 4px 20px var(--green-glow);
+    }
+    .btn-login:active { transform: scale(0.99); }
+
+    .divider {
+      display: flex; align-items: center; gap: 12px;
+      margin: 20px 0;
+    }
+    .divider::before, .divider::after {
+      content: ''; flex: 1; height: 1px; background: var(--border);
+    }
+    .divider span { font-size: 11px; color: var(--text3); font-family: var(--mono); }
+
+    .demo-accounts {
+      background: var(--bg3);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+    }
+    .demo-title {
+      font-size: 10px; font-weight: 600;
+      color: var(--text3); text-transform: uppercase;
+      letter-spacing: 1.5px; font-family: var(--mono);
+      margin-bottom: 10px;
+    }
+    .demo-user {
+      display: flex; align-items: center; gap: 10px;
+      padding: 7px 8px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background 0.15s;
+      margin-bottom: 4px;
+    }
+    .demo-user:last-child { margin-bottom: 0; }
+    .demo-user:hover { background: var(--bg4); }
+    .demo-avatar {
+      width: 28px; height: 28px;
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 11px; font-weight: 700; flex-shrink: 0;
+    }
+    .demo-info { flex: 1; }
+    .demo-name { font-size: 12px; font-weight: 500; }
+    .demo-role { font-size: 10px; color: var(--text3); font-family: var(--mono); }
+    .demo-arrow { font-size: 12px; color: var(--text3); }
+
+    .error-msg {
+      background: var(--red-dim); border: 1px solid var(--red);
+      border-radius: 8px; padding: 10px 14px;
+      font-size: 12px; color: var(--red);
+      margin-bottom: 16px; display: none;
+    }
+
+    .footer-note {
+      text-align: center;
+      margin-top: 24px;
+      font-size: 11px; color: var(--text3); font-family: var(--mono);
+    }
+
+    .bottom-links {
+      display:flex;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 14px;
+      font-size: 12px;
+      color: var(--text2);
+    }
+    .bottom-links a { color: var(--green); text-decoration: none; }
+    .bottom-links a:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+<div class="bg-grid"></div>
+<div class="bg-glow"></div>
+
+<div class="login-wrap">
+  <div class="login-box">
+    <div class="login-logo">
+      <div class="mark">⚡</div>
+      <h1>Server<span>Guard</span></h1>
+      <p>SME Failure Prediction System</p>
+    </div>
+
+    <div class="error-msg" id="error-msg">Invalid email or password. Please try again.</div>
+
+    <div class="form-group">
+      <label class="form-label" for="email">Email address</label>
+      <input class="form-input" type="email" id="email" placeholder="admin@company.com" autocomplete="email">
+    </div>
+    <div class="form-group">
+      <label class="form-label" for="password">Password</label>
+      <input class="form-input" type="password" id="password" placeholder="••••••••" autocomplete="current-password">
+    </div>
+
+    <div class="form-row">
+      <label class="remember">
+        <input type="checkbox" id="remember"> Remember me
+      </label>
+      <span class="forgot">Forgot password?</span>
+    </div>
+
+    <button class="btn-login" onclick="doLogin()">Sign in to dashboard</button>
+
+    <div class="bottom-links">
+      <span>New here?</span>
+      <a href="signup.html">Create an account</a>
+    </div>
+
+    <div class="divider"><span>or use a demo account</span></div>
+
+    <div class="demo-accounts">
+      <div class="demo-title">Demo users — click to auto-fill</div>
+      <div class="demo-user" onclick="fillDemo('adaeze.obi@techsme.ng','demo123')">
+        <div class="demo-avatar" style="background:rgba(0,214,143,0.15);color:#00d68f">AO</div>
+        <div class="demo-info"><div class="demo-name">Adaeze Obi</div><div class="demo-role">IT Admin — TechSME Lagos</div></div>
+        <span class="demo-arrow">→</span>
+      </div>
+      <div class="demo-user" onclick="fillDemo('emeka.chukwu@fintech.ng','demo123')">
+        <div class="demo-avatar" style="background:rgba(77,158,255,0.15);color:#4d9eff">EC</div>
+        <div class="demo-info"><div class="demo-name">Emeka Chukwu</div><div class="demo-role">Sys Engineer — FinTech Abuja</div></div>
+        <span class="demo-arrow">→</span>
+      </div>
+      <div class="demo-user" onclick="fillDemo('fatima.bello@retailco.ng','demo123')">
+        <div class="demo-avatar" style="background:rgba(245,200,66,0.15);color:#f5c842">FB</div>
+        <div class="demo-info"><div class="demo-name">Fatima Bello</div><div class="demo-role">IT Manager — RetailCo Kano</div></div>
+        <span class="demo-arrow">→</span>
+      </div>
+      <div class="demo-user" onclick="fillDemo('tunde.lagos@medplus.ng','demo123')">
+        <div class="demo-avatar" style="background:rgba(255,140,66,0.15);color:#ff8c42">TL</div>
+        <div class="demo-info"><div class="demo-name">Tunde Lagos</div><div class="demo-role">DevOps Lead — MedPlus PH</div></div>
+        <span class="demo-arrow">→</span>
+      </div>
+      <div class="demo-user" onclick="fillDemo('ngozi.eze@edutech.ng','demo123')">
+        <div class="demo-avatar" style="background:rgba(255,77,106,0.15);color:#ff4d6a">NE</div>
+        <div class="demo-info"><div class="demo-name">Ngozi Eze</div><div class="demo-role">CTO — EduTech Enugu</div></div>
+        <span class="demo-arrow">→</span>
+      </div>
+    </div>
+
+    <div class="footer-note">ServerGuard v1.0 · Edo State University Final Year Project</div>
+  </div>
+</div>
+
+<script src="js/api.js"></script>
+<script src="js/users.js"></script>
+<script>
+  // `SG_USERS` is loaded from `js/users.js`
+
+  function fillDemo(email, pass) {
+    document.getElementById('email').value = email;
+    document.getElementById('password').value = pass;
+    document.getElementById('error-msg').style.display = 'none';
+  }
+
+  function doLogin() {
+    const email = document.getElementById('email').value.trim().toLowerCase();
+    const pass  = document.getElementById('password').value;
+    const errEl = document.getElementById('error-msg');
+    const remember = !!document.getElementById('remember')?.checked;
+
+    if (!email || !pass) { errEl.style.display='block'; errEl.textContent='Please enter both email and password.'; return; }
+    const btn = document.querySelector('.btn-login');
+    btn.textContent = 'Signing in...';
+    btn.disabled = true;
+
+    // Prefer backend auth if available; fallback to client demo auth.
+    Promise.resolve()
+      .then(async () => {
+        if (window.SG_API) {
+          const u = await window.SG_API.login({ email, password: pass }, remember);
+          sessionStorage.setItem('sg_user', JSON.stringify({ email, ...u }));
+          return;
+        }
+        const user = window.sgFindUser ? window.sgFindUser(email) : (window.SG_USERS || {})[email];
+        if (!user || user.password !== pass) throw new Error('Invalid email or password. Try a demo account.');
+        sessionStorage.setItem('sg_user', JSON.stringify({ email, ...user }));
+      })
+      .then(() => {
+        errEl.style.display = 'none';
+        setTimeout(() => { window.location.href = 'dashboard.html'; }, 350);
+      })
+      .catch((e) => {
+        btn.textContent = 'Sign in to dashboard';
+        btn.disabled = false;
+        errEl.style.display = 'block';
+        errEl.textContent = e?.message || 'Login failed';
+      });
+  }
+
+  document.addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
+</script>
+</body>
+</html>
